@@ -178,6 +178,20 @@ private fun LiburuDriveSettings() {
     val last by c.driveStateSync.lastSyncAt.collectAsState()
     var busy by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var signIns by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        com.chmouel.liseur.data.gdrive.DriveAuth.signedIn.collect { result ->
+            com.chmouel.liseur.data.gdrive.DriveAuth.consumed()
+            result.onSuccess {
+                signIns++
+                android.widget.Toast.makeText(context, "Google Drive conectado de nuevo", android.widget.Toast.LENGTH_SHORT).show()
+                runCatching { c.remoteCatalog.refresh() }
+                c.driveStateSync.syncNow(force = true)
+            }.onFailure {
+                android.widget.Toast.makeText(context, "No se pudo conectar con Google. Prueba otra vez.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     SettingsGroup("Google Drive") {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -185,6 +199,22 @@ private fun LiburuDriveSettings() {
                     Text(if (server != null) "Conectado" else "Sin conectar", style = MaterialTheme.typography.titleMedium)
                     Text(server?.accountId ?: "Conecta tu cuenta en «Biblioteca» → Añadir → servidor", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (server != null) androidx.compose.material3.OutlinedButton(onClick = {
+                    com.chmouel.liseur.data.gdrive.DriveAuth.startSignIn(context)
+                }) { Text("Volver a conectar") }
+            }
+            if (server != null) {
+                // Read on each visit: the answer changes once a new sign-in comes back.
+                val write = remember(last, signIns) { com.chmouel.liseur.data.gdrive.DriveAuth.canWrite() }
+                Text(
+                    when (write) {
+                        true -> "Permiso: leer y editar (puede guardar portadas en los EPUB)"
+                        false -> "Permiso: solo lectura. Vuelve a conectar para poder guardar portadas en los archivos de Drive."
+                        null -> "Si al cambiar una portada te pide permiso de edición, vuelve a conectar."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (write == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

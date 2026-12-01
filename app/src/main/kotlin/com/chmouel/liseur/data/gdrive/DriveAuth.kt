@@ -170,8 +170,13 @@ object DriveAuth {
         accessExpires = 0
     }
 
+    /** Liburuville: whether the sign-in lets the app edit files (needed to write covers into EPUBs). Null: not known yet. */
+    fun canWrite(): Boolean? =
+        prefs().getString("granted_scope", null)?.split(' ')?.contains("https://www.googleapis.com/auth/drive")
+
     private fun remember(json: JSONObject): String? {
         val token = json.optString("access_token").takeIf { it.isNotEmpty() } ?: return null
+        json.optString("scope").takeIf { it.isNotEmpty() }?.let { prefs().edit().putString("granted_scope", it).apply() }
         accessToken = token
         accessExpires = System.currentTimeMillis() + json.optLong("expires_in", 3600) * 1000
         return token

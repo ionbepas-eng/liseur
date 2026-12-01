@@ -484,7 +484,25 @@ fun DefinitionSheet(
                             )
                         }
 
-                        else -> LookupResult(current, term) { onOpenInBrowser(it, baseUrl) }
+                        else -> {
+                            LookupResult(current, term) { onOpenInBrowser(it, baseUrl) }
+                            // Liburuville: without a connection, offer this book's dictionary right here.
+                            if (current is DictionaryState.Failed) {
+                                val lang = (bookLanguage ?: source).substringBefore('-').lowercase().ifBlank { "es" }
+                                val entry = OfflineDictionary.catalog.firstOrNull { it.language == lang }
+                                val op = offlineState.operation
+                                if (entry != null && op !is OfflineDictionary.Operation.Downloading && op !is OfflineDictionary.Operation.Unpacking) {
+                                    val name = java.util.Locale.forLanguageTag(lang).getDisplayLanguage(java.util.Locale("es"))
+                                    androidx.compose.material3.Button(
+                                        onClick = { OfflineDictionary.startDownload(context, lang) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text("Descargar el diccionario de $name para usarlo sin conexión (${android.text.format.Formatter.formatShortFileSize(context, entry.approxBytes)})")
+                                    }
+                                    Text("Se descarga una vez; después las definiciones funcionan sin internet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else OfflineSetupRow(operation = op, onChoose = { choosingOffline = true })
+                            }
+                        }
                     }
                 }
 

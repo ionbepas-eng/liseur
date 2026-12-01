@@ -74,7 +74,13 @@ internal object LiburuCoverChoice {
     fun of(context: Context, url: String): String? =
         prefs(context).getString(url, null)?.takeIf { File(it).exists() }
 
-    suspend fun set(context: Context, book: Book, bitmap: Bitmap) = withContext(Dispatchers.IO) {
+    /** Whether the book is an EPUB in Google Drive, whose own file can take the cover too. */
+    fun inDrive(book: Book): Boolean =
+        book.url.startsWith("gdrive:") && !com.chmouel.liseur.audio.LiburuAudiobooks.isAudio(book.url) &&
+            com.chmouel.liseur.data.gdrive.DriveCoverWriter.fileIdOf(book.downloadHref) != null &&
+            !com.chmouel.liseur.ui.library.LiburuComics.isComic(book.url)
+
+    suspend fun set(context: Context, book: Book, bitmap: Bitmap, toDrive: Boolean = false): String? = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "liburu-covers").apply { mkdirs() }
         val scaled = if (bitmap.width > 900) Bitmap.createScaledBitmap(bitmap, 900, (bitmap.height * 900f / bitmap.width).toInt(), true) else bitmap
         val file = File(dir, "${book.url.hashCode().toUInt()}-${System.currentTimeMillis()}.jpg")
@@ -85,6 +91,14 @@ internal object LiburuCoverChoice {
         if (!p.contains("orig:" + book.url)) edit.putString("orig:" + book.url, book.coverPath ?: "")
         edit.apply()
         context.container.database.bookDao().setCoverPath(book.url, file.absolutePath)
+        if (!toDrive || !inDrive(book)) return@withContext null
+        val id = com.chmouel.liseur.data.gdrive.DriveCoverWriter.fileIdOf(book.downloadHref)!!
+        when (val r = com.chmouel.liseur.data.gdrive.DriveCoverWriter.write(id, file.readBytes())) {
+            com.chmouel.liseur.data.gdrive.DriveCoverWriter.Result.Done -> "Portada guardada también en el archivo de Drive"
+            com.chmouel.liseur.data.gdrive.DriveCoverWriter.Result.NeedsWriteAccess ->
+                "Portada cambiada en la app. Para guardarla en Drive, vuelve a conectar Google Drive en Ajustes y acepta el permiso para editar archivos."
+            is com.chmouel.liseur.data.gdrive.DriveCoverWriter.Result.Failed -> "Portada cambiada en la app, pero no en Drive (${r.why})"
+        }
     }
 
     suspend fun reset(context: Context, book: Book) = withContext(Dispatchers.IO) {
@@ -173,6 +187,12 @@ internal fun CoverPickerDialog(book: Book, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val custom = remember { LiburuCoverChoice.of(context, book.url) != null }
+    val driveOk = remember { LiburuCoverChoice.inDrive(book) }
+    var toDrive by remember { mutableStateOf(driveOk) }
+    fun done(msg: String?) {
+        msg?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+        onDismiss()
+    }
     val found by produceState<List<String>?>(null, book.url) { value = LiburuCoverChoice.candidates(book) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -184,7 +204,7 @@ internal fun CoverPickerDialog(book: Book, onDismiss: () -> Unit) {
                         ?.let { com.chmouel.liseur.ui.theme.LiburuPhotos.upright(context, uri, it) }
                 }.getOrNull()
             }
-            if (bmp != null) { LiburuCoverChoice.set(context, book, bmp); onDismiss() } else { failed = true; busy = false }
+            if (bmp != null) done(LiburuCoverChoice.set(context, book, bmp, toDrive)) else { failed = true; busy = false }
         }
     }
     AlertDialog(
@@ -193,10 +213,21 @@ internal fun CoverPickerDialog(book: Book, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Toca una portada o elige una imagen tuya. Solo cambia aquí, no en el archivo de Drive.",
+                    "Toca una portada o elige una imagen tuya.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (driveOk) androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().clickable { toDrive = !toDrive },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(toDrive, { toDrive = it })
+                    Column {
+                        Text("Guardar también en el archivo de Drive", style = MaterialTheme.typography.bodyMedium)
+                        Text("Así la ve la web. Antes se guarda una copia del libro original.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (busy && toDrive) Text("Guardando en Drive…", style = MaterialTheme.typography.bodySmall)
                 if (failed) Text("No se pudo usar esa imagen. Prueba con otra.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Box(Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 460.dp), contentAlignment = Alignment.Center) {
                     val list = found
@@ -228,7 +259,7 @@ internal fun CoverPickerDialog(book: Book, onDismiss: () -> Unit) {
                                         busy = true
                                         scope.launch {
                                             val bmp = LiburuCoverChoice.download(url)
-                                            if (bmp != null) { LiburuCoverChoice.set(context, book, bmp); onDismiss() } else { failed = true; busy = false }
+                                            if (bmp != null) done(LiburuCoverChoice.set(context, book, bmp, toDrive)) else { failed = true; busy = false }
                                         }
                                     },
                             )

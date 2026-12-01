@@ -34,7 +34,7 @@ object DriveAuth {
     const val REDIRECT_URI = "$REDIRECT_SCHEME:/oauth2redirect"
     const val BASE_URL = "https://www.googleapis.com/drive/v3"
     private const val SCOPES =
-        "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.appdata openid email"
+        "https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/drive.appdata openid email"
     private const val AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
     private const val TOKEN_URL = "https://oauth2.googleapis.com/token"
 

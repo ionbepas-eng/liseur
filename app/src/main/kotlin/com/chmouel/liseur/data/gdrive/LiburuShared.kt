@@ -17,6 +17,8 @@ object LiburuShared {
 
     /** The book open in the reader, so a saved word remembers where it was met. */
     @Volatile var currentBookTitle: String? = null
+    /** Liburuville: the open book's url, for the places added to its map. */
+    @Volatile var currentBookUrl: String? = null
 
     private fun read(context: Context, name: String) =
         runCatching { JSONObject(File(context.filesDir, name).readText()) }.getOrNull() ?: JSONObject()

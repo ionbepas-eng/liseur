@@ -168,6 +168,7 @@ class ReaderActivity : FragmentActivity() {
 
         // Liburuville: the book's title, for words saved to the vocabulary.
         intent.getStringExtra(EXTRA_ID)?.let { bookId ->
+            com.chmouel.liseur.data.gdrive.LiburuShared.currentBookUrl = bookId
             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 com.chmouel.liseur.data.gdrive.LiburuShared.currentBookTitle =
                     (application as com.chmouel.liseur.LiseurApplication).container.database.bookDao().getByUrl(bookId)?.title

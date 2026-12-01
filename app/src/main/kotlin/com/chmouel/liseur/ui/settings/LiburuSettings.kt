@@ -52,6 +52,7 @@ internal fun LiburuSettings(onOpenReadAloud: () -> Unit = {}) {
     LiburuAppearance.init(context)
     val look by LiburuAppearance.look.collectAsState()
     LiburuDriveSettings()
+    LiburuCommunitySettings()
 
     SettingsGroup(stringResource(R.string.liburu_appearance)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -233,6 +234,56 @@ private fun LiburuDriveSettings() {
                     }
                 }) { Text(if (busy) "Sincronizando…" else "Sincronizar") }
             }
+        }
+    }
+}
+
+/** «Comunidades»: the Literal account quotes are posted with. Only its token is kept. */
+@Composable
+private fun LiburuCommunitySettings() {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var handle by remember { mutableStateOf(com.chmouel.liseur.ui.library.LiburuSocial.literalHandle(context)) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    SettingsGroup("Comunidades") {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Literal", style = MaterialTheme.typography.titleMedium)
+            if (handle != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Conectado como @$handle", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        com.chmouel.liseur.ui.library.LiburuSocial.literalSignOut(context); handle = null
+                    }) { Text("Desconectar") }
+                }
+                Text("Publica tus citas desde la ficha del libro › Tus notas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text("Conecta tu cuenta para publicar tus citas en Literal. La contraseña no se guarda.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.OutlinedTextField(email, { email = it }, label = { Text("Correo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                androidx.compose.material3.OutlinedTextField(
+                    password, { password = it }, label = { Text("Contraseña") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                androidx.compose.material3.Button(enabled = !busy && email.isNotBlank() && password.isNotBlank(), onClick = {
+                    busy = true; error = null
+                    scope.launch {
+                        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.chmouel.liseur.ui.library.LiburuSocial.literalSignIn(context, email.trim(), password)
+                        }
+                        busy = false; password = ""
+                        r.onSuccess { handle = it }.onFailure { error = "No se pudo entrar: ${it.message}" }
+                    }
+                }) { Text(if (busy) "Conectando…" else "Conectar") }
+            }
+            Text("BookWyrm", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
+            Text(
+                "BookWyrm no permite publicar desde otras apps. «Copiar y abrir BookWyrm» copia la cita y abre el libro en bookwyrm.social para pegarla allí.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

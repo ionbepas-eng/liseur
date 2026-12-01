@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -295,6 +296,7 @@ internal fun LiburuBookDetails(
                     net?.optJSONArray("byAuthor")?.takeIf { it.length() > 0 }?.let { arr ->
                         item(key = "byauthor") { ByAuthor(details.book.author.orEmpty(), arr, pad) }
                     }
+                    item(key = "places") { BookPlaces(details, pad) }
                     item(key = "where") { WhereToFind(details, pad, sheetColor) }
                     item(key = "file") { DownloadLine(details, canDownload, download, onDownload, pad) }
                     item(key = "edit") {
@@ -339,7 +341,7 @@ internal fun LiburuBookDetails(
                     if (shown.isEmpty()) {
                         item(key = "nonotes") { Empty(R.string.liburu_bd_no_notes, pad) }
                     } else {
-                        items(shown, key = { "n:" + it.id }) { Mark(it, pad.padding(top = 14.dp)) }
+                        items(shown, key = { "n:" + it.id }) { Mark(it, pad.padding(top = 14.dp), details) }
                     }
                 }
                 else -> {
@@ -732,7 +734,7 @@ private fun Facts(details: BookDetails, sessions: List<ReadingSession>, etaSecon
 }
 
 @Composable
-private fun Mark(mark: BookAnnotation, modifier: Modifier) {
+private fun Mark(mark: BookAnnotation, modifier: Modifier, details: BookDetails? = null) {
     val tint = runCatching { Color(android.graphics.Color.parseColor(mark.tint ?: "")) }.getOrNull() ?: MaterialTheme.colorScheme.primary
     Row(modifier) {
         Box(Modifier.width(4.dp).heightIn(min = 40.dp).background(tint, RoundedCornerShape(2.dp)))
@@ -746,7 +748,58 @@ private fun Mark(mark: BookAnnotation, modifier: Modifier) {
             mark.note?.takeIf { it.isNotBlank() }?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
             }
+            val quote = mark.text?.trim()
+            if (details != null && !quote.isNullOrBlank()) MarkShare(quote, mark.note, details)
         }
+    }
+}
+
+/** Liburuville: a quote taken to the communities — posted to Literal, or copied and opened in BookWyrm. */
+@Composable
+private fun MarkShare(quote: String, note: String?, details: BookDetails) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    val t = details.book.displayTitle
+    val a = details.book.author
+    val isbn = details.metadata.identifiers.firstOrNull { it.scheme == "isbn" }?.value?.filter { it.isDigit() }?.takeIf { it.length == 13 }
+    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            if (busy) "Publicando…" else "Publicar en Literal",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable(enabled = !busy) {
+                if (LiburuSocial.literalHandle(context) == null) {
+                    android.widget.Toast.makeText(context, "Conecta tu cuenta de Literal en Ajustes › Comunidades", android.widget.Toast.LENGTH_LONG).show()
+                    return@clickable
+                }
+                busy = true
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { LiburuSocial.literalPublish(context, t, a, isbn, quote, note) }
+                    busy = false
+                    android.widget.Toast.makeText(
+                        context,
+                        r.fold({ "Cita publicada en Literal" }, { "No se pudo publicar: ${it.message}" }),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+            },
+        )
+        Text(
+            "Copiar y abrir BookWyrm",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable {
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                clip.setPrimaryClip(android.content.ClipData.newPlainText("cita", "«$quote»"))
+                scope.launch {
+                    val url = withContext(Dispatchers.IO) { LiburuSocial.bookWyrmBook("$t ${a.orEmpty()}".trim()) }
+                        ?: ("https://bookwyrm.social/search?q=" + java.net.URLEncoder.encode(t, "UTF-8"))
+                    android.widget.Toast.makeText(context, "Cita copiada: pégala en «Cita» del libro en BookWyrm", android.widget.Toast.LENGTH_LONG).show()
+                    openUrl(context, url, "BookWyrm")
+                }
+            },
+        )
     }
 }
 
@@ -1160,6 +1213,9 @@ private fun WhereToFind(details: BookDetails, modifier: Modifier, sheet: Color =
             "Fable" to "https://fable.co/search?q=$q",
             "Goodreads" to (isbn?.let { "https://www.goodreads.com/book/isbn/$it" } ?: "https://www.goodreads.com/search?q=$q"),
             "Hardcover" to "https://hardcover.app/search?q=$q",
+            // Resolved on tap to the book's own page, through each site's search.
+            "BookWyrm" to "bw:" + "$t $a".trim(),
+            "Literal" to "lit:" + "$t $a".trim(),
             // Neither has a search link: Lecturalia searches in a pop-up and Qué libro leo by form,
             // so the first result for the book on each site, through DuckDuckGo's «\\» (feeling ducky).
             "Lecturalia" to "https://duckduckgo.com/?q=${enc("\\$t $a site:lecturalia.com/libro")}",
@@ -1203,7 +1259,17 @@ private fun WhereToFind(details: BookDetails, modifier: Modifier, sheet: Color =
                     val (name, url) = links[i]
                     WhereCard(name, url, sheet) {
                         val platform = name.substringBefore(" · ")
-                        if (url.startsWith("qll:")) scope.launch {
+                        if (url.startsWith("bw:") || url.startsWith("lit:")) scope.launch {
+                            val query = url.substringAfter(':')
+                            val direct = withContext(Dispatchers.IO) {
+                                if (url.startsWith("bw:")) LiburuSocial.bookWyrmBook(query) else LiburuSocial.literalBook(query, isbn)
+                            }
+                            openUrl(
+                                context,
+                                direct ?: if (url.startsWith("bw:")) "https://bookwyrm.social/search?q=" + enc(query) else "https://literal.club/search?q=" + enc(query),
+                                platform,
+                            )
+                        } else if (url.startsWith("qll:")) scope.launch {
                             // Qué libro leo keeps each book at its title's slug; a miss goes to a search.
                             val direct = "https://quelibroleo.com/" + url.removePrefix("qll:")
                             val ok = withContext(Dispatchers.IO) {
@@ -1426,6 +1492,7 @@ private fun WhereCard(name: String, url: String, sheet: Color, onClick: () -> Un
     val platform = name.substringBefore(" · ")
     val about = name.substringAfter(" · ", "").takeIf { it.isNotBlank() }
     val host = if (url.startsWith("qll:")) "quelibroleo.com" else if (platform == "Lecturalia") "lecturalia.com"
+        else if (url.startsWith("bw:")) "joinbookwyrm.com" else if (url.startsWith("lit:")) "literal.club"
         else runCatching { java.net.URI(url).host?.removePrefix("www.")?.removePrefix("open.") }.getOrNull().orEmpty()
     // The card is the sheet a shade lighter, so it changes with the chosen background.
     val card = androidx.compose.ui.graphics.lerp(sheet.copy(alpha = 1f), Color.White, if (sheet.luminance() < 0.3f) 0.08f else 0.45f)
@@ -1475,3 +1542,34 @@ private fun WhereCard(name: String, url: String, sheet: Color, onClick: () -> Un
 internal fun slugOf(title: String): String =
     java.text.Normalizer.normalize(title.split(Regex("[:(\\[]"))[0].lowercase(), java.text.Normalizer.Form.NFD)
         .replace(Regex("\\p{M}"), "").replace(Regex("[^a-z0-9]+"), "-").trim('-')
+
+
+/** Liburuville: the places added from «Consultar › Contexto» while reading, each opening the map app. */
+@Composable
+private fun BookPlaces(details: BookDetails, modifier: Modifier) {
+    val context = LocalContext.current
+    val version by LiburuSocial.placesVersion.collectAsState()
+    val places = remember(version, details.book.url) { LiburuSocial.placesOf(context, details.book.url) }
+    if (places.isEmpty()) return
+    Column(modifier.padding(top = 8.dp)) {
+        SectionTitle("Mapa del libro")
+        Text(
+            "Los lugares que has consultado mientras leías. Mantén pulsado uno para quitarlo.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            places.forEach { p ->
+                androidx.compose.material3.Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.combinedClickable(
+                        onClick = { openUrl(context, "geo:${p.lat},${p.lon}?q=${p.lat},${p.lon}(${android.net.Uri.encode(p.name)})") },
+                        onLongClick = { LiburuSocial.removePlace(context, details.book.url, p.name) },
+                    ),
+                ) { Text("📍 ${p.name}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) }
+            }
+        }
+    }
+}

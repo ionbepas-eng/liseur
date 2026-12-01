@@ -38,6 +38,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
+import coil3.network.httpHeaders
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
@@ -391,6 +395,33 @@ fun DefinitionSheet(
                     }
 
                 }
+                // Liburuville: a name met in the book gets its context — Wikipedia, and a map for a place.
+                val wikiLang = bookLanguage ?: source
+                val capital = term.firstOrNull()?.isUpperCase() == true
+                val wiki by produceState<com.chmouel.liseur.ui.library.LiburuSocial.Summary?>(null, term) {
+                    value = if (capital) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.chmouel.liseur.ui.library.LiburuSocial.wikipedia(term, wikiLang)
+                    } else null
+                }
+                var contextChosen by remember(term) { mutableStateOf<Boolean?>(null) }
+                val w = wiki
+                val showContext = w != null && (contextChosen ?: (w.lat != null || term.contains(' ')))
+                if (w != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(true to "Contexto", false to "Diccionario").forEach { (ctx, label) ->
+                            val on = showContext == ctx
+                            androidx.compose.material3.Surface(
+                                onClick = { contextChosen = ctx },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (on) androidx.compose.material3.LocalContentColor.current else androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.08f),
+                                contentColor = if (on) floatingPaper else androidx.compose.material3.LocalContentColor.current,
+                            ) { Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) }
+                        }
+                    }
+                }
+                if (showContext && w != null) {
+                    LiburuContextPanel(w)
+                } else {
                 // Liburuville: the Spanish for an English word, from the bundled dictionary (no connection needed).
                 val englishBook = source.startsWith("en") || (bookLanguage?.startsWith("en") == true)
                 val enEs by produceState<LiburuEnEs.Hit?>(null, term, englishBook) {
@@ -562,6 +593,7 @@ fun DefinitionSheet(
                     if (onSelectText != null) DictMenuRow(Icons.Outlined.Edit, stringResource(R.string.dictionary_select_text), sep, onSelectText)
                     DictMenuRow(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.dictionary_other_app), sep) { onOpenInDictionaryApp(term) }
                     if (enabled || offline == null) DictMenuRow(Icons.Outlined.Public, stringResource(R.string.dictionary_open_full_entry), sep) { onOpenInBrowser(entry, baseUrl) }
+                }
                 }
             }
 
@@ -1301,4 +1333,77 @@ private class LiburuSpeaker(context: android.content.Context) {
         tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "liburu-word")
     }
     fun close() = runCatching { tts.shutdown() }
+}
+
+/** Liburuville: Wikipedia's summary of a name in the book, with a small map when it is a place. */
+@Composable
+private fun LiburuContextPanel(w: com.chmouel.liseur.ui.library.LiburuSocial.Summary) {
+    val context = LocalContext.current
+    val muted = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.6f)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (w.lat != null && w.lon != null) {
+            val (tile, fx, fy) = remember(w) { com.chmouel.liseur.ui.library.LiburuSocial.tileOf(w.lat, w.lon, 14) }
+            Box(
+                Modifier.fillMaxWidth().heightIn(max = 150.dp).aspectRatio(2.2f).clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        com.chmouel.liseur.ui.library.openUrl(context, "geo:${w.lat},${w.lon}?q=${w.lat},${w.lon}(${android.net.Uri.encode(w.title)})")
+                    },
+            ) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
+                    // The tile drawn square across the width, slid so the place sits in the middle.
+                    val side = maxWidth
+                    val request = remember(tile) {
+                        coil3.request.ImageRequest.Builder(context).data(tile)
+                            .httpHeaders(coil3.network.NetworkHeaders.Builder().set("User-Agent", "Liburuville/1.0 (Android)").build())
+                            .build()
+                    }
+                    coil3.compose.AsyncImage(
+                        model = request,
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                        modifier = Modifier.size(side)
+                            .offset(y = maxHeight / 2 - side * fy),
+                    )
+                    Box(
+                        Modifier.offset(x = side * fx - 8.dp, y = maxHeight / 2 - 8.dp).size(16.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFD85A30))
+                            .border(2.dp, Color.White, androidx.compose.foundation.shape.CircleShape),
+                    )
+                    Text(
+                        "© OpenStreetMap",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF444441),
+                        modifier = Modifier.align(Alignment.BottomEnd).background(Color.White.copy(alpha = 0.7f)).padding(horizontal = 4.dp),
+                    )
+                }
+            }
+        } else if (w.thumbnail != null) {
+            coil3.compose.AsyncImage(
+                model = w.thumbnail,
+                contentDescription = null,
+                modifier = Modifier.heightIn(max = 140.dp).clip(RoundedCornerShape(10.dp)),
+            )
+        }
+        Text(w.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        w.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = muted) }
+        Text(w.extract, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            "Wikipedia · Leer más ›",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { com.chmouel.liseur.ui.library.openUrl(context, w.url) }.padding(vertical = 4.dp),
+        )
+        val book = com.chmouel.liseur.data.gdrive.LiburuShared.currentBookUrl
+        if (w.lat != null && w.lon != null && book != null) {
+            val version by com.chmouel.liseur.ui.library.LiburuSocial.placesVersion.collectAsState()
+            val added = remember(version, w.title) { com.chmouel.liseur.ui.library.LiburuSocial.placesOf(context, book).any { it.name == w.title } }
+            Text(
+                if (added) "📍 En el mapa del libro" else "📍 Añadir al mapa del libro",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = !added) {
+                    com.chmouel.liseur.ui.library.LiburuSocial.addPlace(context, book, com.chmouel.liseur.ui.library.LiburuSocial.Place(w.title, w.lat, w.lon))
+                }.padding(vertical = 4.dp),
+            )
+        }
+    }
 }

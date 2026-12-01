@@ -352,6 +352,7 @@ internal fun LiburuBookDetails(
             }
         }
         var assigning by remember { mutableStateOf(false) }
+        var choosingCover by remember { mutableStateOf(false) }
         TopButtons(
             details, scrolled, onBack,
             actions = listOf(
@@ -380,11 +381,13 @@ internal fun LiburuBookDetails(
                 R.string.liburu_bd_find_synopsis_net to refresh,
                 R.string.liburu_bd_write_synopsis_long to { editing = true },
                 R.string.liburu_bd_edit to { editing = true },
+                R.string.liburu_bd_change_cover to { choosingCover = true },
                 R.string.liburu_bd_assign_series to { assigning = true },
                 R.string.reading_stats to onOpenStats,
                 R.string.liburu_bd_hide to onHide,
             ),
         )
+        if (choosingCover) CoverPickerDialog(book) { choosingCover = false }
         if (assigning) SeriesDialog(details, onSetSeries, onResetSeries) { assigning = false }
         if (editing) EditDialog(original, edits) { editing = false }
     }

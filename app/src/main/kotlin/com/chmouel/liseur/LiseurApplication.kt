@@ -50,6 +50,17 @@ class LiseurApplication : Application(), SingletonImageLoader.Factory {
         AppLocales.adoptLegacyChoice(this)
         AppLocales.applyProcessDefault(this)
         container = AppContainer(this)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { com.chmouel.liseur.ui.library.LiburuCoverChoice.reapply(this@LiseurApplication) } }
+        // Liburuville: selecting text shows only the bar; the definition opens from «Consultar».
+        // Once, so a reader who turns the automatic card back on in Ajustes keeps it.
+        getSharedPreferences("liburu-migrations", MODE_PRIVATE).let { m ->
+            if (!m.getBoolean("selection-bar-v1", false)) {
+                m.edit().putBoolean("selection-bar-v1", true).apply()
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    runCatching { container.appSettings.setDictionaryOnLongPress(false) }
+                }
+            }
+        }
         // A restored backup brings the account with it but not the key
         // that unlocks it, so check before anything tries to use it.
         appScope.launch {

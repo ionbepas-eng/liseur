@@ -5251,7 +5251,17 @@ internal fun ReaderScreen(
             onLookUp = { act { lookUpSelection(it) } },
             onShare = {
                 act { live ->
-                    context.shareText(live.text, publication.metadata.title)
+                    // Liburuville: the quote card editor (format, style, Instagram…), with the whole passage.
+                    val title = publication.metadata.title ?: ""
+                    val author = publication.metadata.authors.firstOrNull()?.name
+                    com.chmouel.liseur.ui.share.StoryShare.open(
+                        com.chmouel.liseur.ui.share.StoryContent(
+                            kicker = "leyendo", title = title, sub = author, quote = live.text,
+                            text = "«${live.text.trim()}»\n— " + listOfNotNull(title, author).joinToString(" · "),
+                            chapter = live.locator.title,
+                            bookUrl = com.chmouel.liseur.data.gdrive.LiburuShared.currentBookUrl,
+                        ),
+                    )
                     dismissSelection()
                 }
             },
@@ -5425,9 +5435,15 @@ internal fun ReaderScreen(
                             onAnnotationAction.highlight(active.locator, tint, existing.id)
                         },
                         onShare = {
-                            context.shareText(
-                                NoteText.share(passage, existing.note),
-                                publication.metadata.title,
+                            val bookTitle = publication.metadata.title ?: ""
+                            val bookAuthor = publication.metadata.authors.firstOrNull()?.name
+                            com.chmouel.liseur.ui.share.StoryShare.open(
+                                com.chmouel.liseur.ui.share.StoryContent(
+                                    kicker = "leyendo", title = bookTitle, sub = bookAuthor, quote = passage,
+                                    text = NoteText.share(passage, existing.note) + "\n— " + listOfNotNull(bookTitle, bookAuthor).joinToString(" · "),
+                                    chapter = active.locator.title,
+                                    bookUrl = com.chmouel.liseur.data.gdrive.LiburuShared.currentBookUrl,
+                                ),
                             )
                             dismissSelection()
                         },

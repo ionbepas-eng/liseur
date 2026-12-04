@@ -31,6 +31,8 @@ object QuoteShare {
             com.chmouel.liseur.ui.share.StoryContent(
                 kicker = "de mis lecturas", title = quote.book.title, sub = quote.book.author,
                 quote = text, text = "«$text»\n— $credit",
+                chapter = quote.chapter, bookUrl = quote.book.url,
+                coverPaths = listOfNotNull(quote.book.coverPath),
             ),
         )
         if (true) return

@@ -755,6 +755,7 @@ class ReaderActivity : FragmentActivity() {
                                     },
                                     companion = companion,
                                 )
+                                com.chmouel.liseur.ui.share.StoryShareHost()
                             }
                         }
 

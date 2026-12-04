@@ -79,6 +79,9 @@ data class StoryContent(
     /** A quote: the card is set as a page of text. */
     val quote: String? = null,
     val text: String = "",
+    /** For a quote: the chapter it comes from, and the book (to find its cover). */
+    val chapter: String? = null,
+    val bookUrl: String? = null,
 )
 
 /** Liburuville: story cards for Instagram — paper colours, Margins-like doodles, or a transparent sticker. */
@@ -289,6 +292,9 @@ object StoryShare {
     }
 
     /** The transparent sticker into the gallery (Pictures/Liburuville), for Instagram's own sticker picker. */
+    fun savePublic(context: Context, bmp: Bitmap): android.net.Uri = save(context, bmp)
+    fun loadPhotoPublic(context: Context, uri: android.net.Uri): Bitmap? = loadPhoto(context, uri)
+
     fun saveToGallery(context: Context, bmp: Bitmap): Boolean = runCatching {
         val values = android.content.ContentValues().apply {
             put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "liburuville-${System.currentTimeMillis()}.png")
@@ -339,6 +345,11 @@ object StoryShare {
 fun StoryShareHost() {
     val req by StoryShare.request.collectAsState()
     val content = req ?: return
+    // Liburuville: a quote gets its own editor, the web's.
+    if (content.quote != null) {
+        QuoteShareSheet(content) { StoryShare.request.value = null }
+        return
+    }
     val context = LocalContext.current
     var paperIx by remember(content) { mutableStateOf(0) }
     var doodles by remember(content) { mutableStateOf(true) }

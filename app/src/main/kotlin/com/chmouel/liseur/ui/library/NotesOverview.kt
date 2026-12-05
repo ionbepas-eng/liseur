@@ -542,7 +542,12 @@ private fun VocabSection() {
             Text("Vocabulario", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (words.isNotEmpty()) androidx.compose.material3.Button(onClick = { review = true }) { Text("Repasar") }
         }
+        val dueCount = words.count { com.chmouel.liseur.data.gdrive.LiburuShared.isDue(it) }
         Text("${words.size} ${if (words.size == 1) "palabra" else "palabras"} · las guardas desde el diccionario del lector", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (words.isNotEmpty()) Text(
+            if (dueCount > 0) "$dueCount para repasar hoy · cada repaso suma a las misiones" else "Al día: ninguna toca hoy. Puedes repasar todas igualmente.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+        )
         if (words.isNotEmpty()) androidx.compose.material3.OutlinedTextField(query, { query = it }, placeholder = { Text("Buscar palabra") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
         words.filter { query.isBlank() || it.optString("word").contains(query, true) || it.optString("def").contains(query, true) }.forEach { w ->
             Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
@@ -553,6 +558,7 @@ private fun VocabSection() {
                             Text("  " + w.optString("lang").uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         w.optString("def").takeIf { it.isNotBlank() && it != "null" }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+                        w.optString("context").takeIf { it.isNotBlank() && it != "null" }?.let { Text("«$it»", style = MaterialTheme.typography.bodySmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                         w.optString("book").takeIf { it.isNotBlank() && it != "null" }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     androidx.compose.material3.IconButton(onClick = { com.chmouel.liseur.data.gdrive.LiburuShared.deleteWord(context, w.optString("id")) }) {
@@ -569,7 +575,11 @@ private fun VocabSection() {
 @Composable
 private fun VocabReview(words: List<org.json.JSONObject>, onDone: () -> Unit) {
     val context = LocalContext.current
-    val order = remember { words.sortedWith(compareBy({ it.optInt("reviews") }, { it.optLong("lastReview") })) }
+    // Today's due words first (spaced repetition); with none due, everything, least known first.
+    val order = remember {
+        val due = words.filter { com.chmouel.liseur.data.gdrive.LiburuShared.isDue(it) }
+        (due.ifEmpty { words }).sortedWith(compareBy({ it.optInt("reviews") }, { it.optLong("lastReview") }))
+    }
     var i by remember { mutableStateOf(0) }
     var show by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(onBack = onDone)

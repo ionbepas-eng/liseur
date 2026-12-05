@@ -296,6 +296,7 @@ internal fun LiburuBookDetails(
                     net?.optJSONArray("byAuthor")?.takeIf { it.length() > 0 }?.let { arr ->
                         item(key = "byauthor") { ByAuthor(details.book.author.orEmpty(), arr, pad) }
                     }
+                    item(key = "wiki") { WikiSection(details, pad) }
                     item(key = "places") { BookPlaces(details, pad) }
                     item(key = "where") { WhereToFind(details, pad, sheetColor) }
                     item(key = "file") { DownloadLine(details, canDownload, download, onDownload, pad) }
@@ -1570,6 +1571,86 @@ private fun BookPlaces(details: BookDetails, modifier: Modifier) {
                     ),
                 ) { Text("📍 ${p.name}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) }
             }
+        }
+    }
+}
+
+
+/** Liburuville: the author's quotes (Wikiquote) and the works around the book (Wikidata). */
+@Composable
+private fun WikiSection(details: BookDetails, modifier: Modifier) {
+    val context = LocalContext.current
+    val book = details.book
+    val found by androidx.compose.runtime.produceState<LiburuWiki.Found?>(null, book.url) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { LiburuWiki.of(context, book.url, book.displayTitle, book.author, details.metadata.languages.firstOrNull()) }.getOrNull()
+        }
+    }
+    val f = found ?: return
+    val author = book.author?.split(",")?.let { if (it.size == 2) "${it[1].trim()} ${it[0].trim()}" else book.author }?.trim()
+    Column(modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (f.quotes.isNotEmpty() && author != null) {
+            SectionTitle("Citas de $author")
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(f.quotes.size) { i ->
+                    val q = f.quotes[i]
+                    androidx.compose.material3.Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.width(260.dp),
+                    ) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(q, style = MaterialTheme.typography.bodyLarge, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, maxLines = 7, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                "Compartir",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 8.dp).clickable {
+                                    com.chmouel.liseur.ui.share.StoryShare.open(
+                                        com.chmouel.liseur.ui.share.StoryContent(
+                                            kicker = "citas", title = author, quote = q.trim('«', '»'),
+                                            text = "$q\n— $author",
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            f.quotesUrl?.let { u ->
+                Text("Wikiquote ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { openUrl(context, u) })
+            }
+        }
+        val adapt = f.related.filter { it.kind == "adapt" }
+        val more = f.related.filter { it.kind != "adapt" }
+        if (adapt.isNotEmpty() || more.isNotEmpty()) {
+            SectionTitle("Lecturas relacionadas")
+            @Composable
+            fun group(name: String, list: List<LiburuWiki.Related>) {
+                if (list.isEmpty()) return
+                Text(name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    list.forEach { r ->
+                        androidx.compose.material3.Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.clickable {
+                                openUrl(context, r.url ?: ("https://www.google.com/search?q=" + java.net.URLEncoder.encode("${r.label} ${author.orEmpty()}", "UTF-8")))
+                            },
+                        ) {
+                            Text(
+                                r.label + listOfNotNull(r.type?.takeIf { r.kind == "adapt" }, r.year?.toString()).joinToString(" · ").let { if (it.isEmpty()) "" else " · $it" },
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            group("Adaptaciones", adapt)
+            group("Más de ${author ?: "este autor"}", more)
+            Text("Datos de Wikidata", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

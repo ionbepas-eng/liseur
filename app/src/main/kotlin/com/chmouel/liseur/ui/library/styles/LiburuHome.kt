@@ -797,7 +797,8 @@ private fun MissionsCard(sessions: List<ReadingSession>, modifier: Modifier) {
     val zone = remember { ZoneId.systemDefault() }
     val today = LocalDate.now(zone)
     val marks by remember { (context.applicationContext as LiseurApplication).container.database.annotationDao().observeAllMarks() }.collectAsState(initial = emptyList())
-    val state = remember(sessions, marks, today) {
+    val vocabV by com.chmouel.liseur.data.gdrive.LiburuShared.version.collectAsState()
+    val state = remember(sessions, marks, today, vocabV) {
         val todays = sessions.filter { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() == today && it.durationMs > 0 }
         val hours = todays.map { Instant.ofEpochMilli(it.startedAt).atZone(zone).hour }
         com.chmouel.liseur.ui.share.LiburuMissions.State(
@@ -806,6 +807,7 @@ private fun MissionsCard(sessions: List<ReadingSession>, modifier: Modifier) {
             marks = marks.count { Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() == today },
             early = hours.any { it < 9 }, late = hours.any { it >= 22 },
             advance = todays.groupBy { it.bookUrl }.values.maxOfOrNull { l -> l.sumOf { s -> ((s.endProgression ?: 0.0) - (s.startProgression ?: 0.0)).coerceAtLeast(0.0) } } ?: 0.0,
+            words = com.chmouel.liseur.data.gdrive.LiburuShared.reviewedToday(context),
         )
     }
     val missions = remember(today) { com.chmouel.liseur.ui.share.LiburuMissions.today(today) }

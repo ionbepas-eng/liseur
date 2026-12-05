@@ -13,6 +13,7 @@ object LiburuMissions {
     data class State(
         val minutes: Int, val sessions: Int, val marks: Int,
         val early: Boolean, val late: Boolean, val advance: Double,
+        val words: Int = 0,
     )
 
     data class Mission(val id: String, val title: String, val target: Double, val value: (State) -> Double)
@@ -26,6 +27,7 @@ object LiburuMissions {
         Mission("early", "Lee antes de las 9", 1.0) { if (it.early) 1.0 else 0.0 },
         Mission("late", "Lee a partir de las 22", 1.0) { if (it.late) 1.0 else 0.0 },
         Mission("adv5", "Avanza un 5 % en un libro", 5.0) { it.advance * 100 },
+        Mission("voc5", "Repasa 5 palabras de tu vocabulario", 5.0) { it.words.toDouble() },
     )
 
     @Volatile var app: Context? = null

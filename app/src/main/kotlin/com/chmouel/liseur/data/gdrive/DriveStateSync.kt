@@ -184,6 +184,7 @@ class DriveStateSync(
         }
 
         if (syncBooks(state)) changed = true
+        if (runCatching { syncBookExtras(state) }.onFailure { Log.w(TAG, "book extras failed", it) }.getOrDefault(false)) changed = true
         val hadShelfEdits = com.chmouel.liseur.ui.library.LiburuShelves.applyPending(app, state)
         if (hadShelfEdits) changed = true
         if (LiburuShared.mergeVocab(app, state)) changed = true
@@ -359,6 +360,100 @@ class DriveStateSync(
         }
         if (pulls.isNotEmpty()) runCatching { positions.restore(pulls) }
             .onFailure { Log.i(TAG, "an open book waits for the next sync") }
+        return changed
+    }
+
+    /**
+     * Liburuville: what the reader says of a book beyond its place — rating, review, series and
+     * the places of its map — kept the same on the web and here. Each part carries its own time
+     * (`ratingT`, `reviewT`, `seriesT`, `placesT`) inside the web's `meta`, so a status change
+     * there does not undo a rating made here, and the newer of the two always wins.
+     */
+    private suspend fun syncBookExtras(state: JSONObject): Boolean {
+        val books = state.optJSONObject("books") ?: return false
+        val dao = evaluations
+        var changed = false
+        for (book in bookDao.allOnce()) {
+            if (!book.url.startsWith(DRIVE_URL)) continue
+            val webId = "g:" + book.url.removePrefix(DRIVE_URL)
+            val entry = books.optJSONObject(webId) ?: JSONObject().put("bookId", webId).put("ann", JSONObject())
+            val meta = entry.optJSONObject("meta") ?: JSONObject().put("status", "none").put("t", 0L)
+            val metaT = meta.optLong("t")
+            var touched = false
+            fun bump(t: Long) { if (t > meta.optLong("t")) meta.put("t", t); touched = true }
+
+            // Each part: what both sides last agreed on tells which side changed since.
+            val synced = app.getSharedPreferences("liburu-extras-sync", Context.MODE_PRIVATE)
+            fun reconcile(field: String, local: String, localT: Long, web: String, push: () -> Unit, pull: () -> Unit) {
+                val key = "${book.url}|$field"
+                val last = synced.getString(key, null)
+                if (local == web) { if (last != local) synced.edit().putString(key, local).apply(); return }
+                val localChanged = last == null || local != last
+                val webChanged = last == null || web != last
+                fun empty(v: String) = v.isEmpty() || v == "0"
+                val pushIt = when {
+                    last == null && empty(web) -> true
+                    last == null && empty(local) -> false
+                    localChanged && !webChanged -> true
+                    webChanged && !localChanged -> false
+                    else -> localT >= metaT // both changed (or never compared): the newer wins
+                }
+                if (pushIt) push() else pull()
+                synced.edit().putString(key, if (pushIt) local else web).apply()
+            }
+
+            // Rating: the web counts whole stars 1–5, this app half-stars 2–10.
+            if (dao != null) {
+                val local = dao.get(book.url, com.chmouel.liseur.domain.PersonalEvaluation.RATING)
+                val localStars = local?.value?.toIntOrNull()?.let { (it + 1) / 2 } ?: 0
+                val webStars = meta.optInt("rating", 0)
+                reconcile("rating", localStars.toString(), local?.updatedAt ?: 0L, webStars.toString(),
+                    push = { meta.put("rating", localStars); bump(local?.updatedAt ?: System.currentTimeMillis()) },
+                    pull = {
+                        runCatching { kotlinx.coroutines.runBlocking { dao.edit(book.url, com.chmouel.liseur.domain.PersonalEvaluation.RATING, webStars.takeIf { it > 0 }?.let { (it * 2).toString() }, book.title, book.author.orEmpty(), metaT) } }
+                    })
+                val rev = dao.get(book.url, com.chmouel.liseur.domain.PersonalEvaluation.REVIEW)
+                val webRev = meta.optString("review")
+                reconcile("review", rev?.value ?: "", rev?.updatedAt ?: 0L, webRev,
+                    push = { meta.put("review", rev?.value ?: ""); bump(rev?.updatedAt ?: System.currentTimeMillis()) },
+                    pull = {
+                        runCatching { kotlinx.coroutines.runBlocking { dao.edit(book.url, com.chmouel.liseur.domain.PersonalEvaluation.REVIEW, webRev.takeIf { it.isNotBlank() }?.take(4000), book.title, book.author.orEmpty(), metaT) } }
+                    })
+            }
+
+            // Series set by hand (the web keeps {name, index}; an empty object means «no series»).
+            val webSeries = meta.optJSONObject("series")
+            val localName = if (book.seriesOverridden) book.seriesName else null
+            val localSeries = if (book.seriesOverridden) (localName ?: "") + "#" + (book.seriesIndex ?: "") else ""
+            val webName = webSeries?.optString("name")?.takeIf { it.isNotBlank() }
+            val webIndex = webSeries?.optDouble("index")?.takeIf { it.isFinite() }
+            val webSeriesKey = if (webSeries != null) (webName ?: "") + "#" + (webIndex ?: "") else ""
+            reconcile("series", localSeries, book.userSeriesUpdatedAt ?: 0L, webSeriesKey,
+                push = {
+                    if (book.seriesOverridden) {
+                        val o = JSONObject()
+                        if (localName != null) { o.put("name", localName); book.seriesIndex?.let { o.put("index", it) } }
+                        meta.put("series", o); bump(book.userSeriesUpdatedAt ?: System.currentTimeMillis())
+                    }
+                },
+                pull = { if (webSeries != null) runCatching { kotlinx.coroutines.runBlocking { bookDao.setSeriesOverride(book.url, webName, webIndex, metaT) } } })
+
+            // The map of the book: places only ever added here; the web shows them.
+            val places = com.chmouel.liseur.ui.library.LiburuSocial.placesOf(app, book.url)
+            if (places.isNotEmpty()) {
+                val arr = JSONArray()
+                places.forEach { arr.put(JSONObject().put("n", it.name).put("la", it.lat).put("lo", it.lon)) }
+                if (meta.optJSONArray("places")?.toString() != arr.toString()) {
+                    meta.put("places", arr); bump(System.currentTimeMillis())
+                }
+            }
+
+            if (touched) {
+                entry.put("meta", meta)
+                books.put(webId, entry)
+                changed = true
+            }
+        }
         return changed
     }
 

@@ -5007,6 +5007,11 @@ internal fun ReaderScreen(
     }
 
     fun lookUpSelection(active: ActiveSelection, automatically: Boolean = false) {
+        // Liburuville: the sentence the word sits in, kept with it when it is saved to the vocabulary.
+        com.chmouel.liseur.data.gdrive.LiburuShared.currentContext = runCatching {
+            val t = active.locator.text
+            com.chmouel.liseur.data.gdrive.LiburuShared.sentenceAround(t.before.orEmpty(), t.highlight ?: active.text, t.after.orEmpty())
+        }.getOrNull()
         val translationRun = if (pageTranslated) pageTranslation ?: restoringPageTranslation else null
         fun abandonAutomaticLookup() {
             if (automatically && automaticSelection === active) {

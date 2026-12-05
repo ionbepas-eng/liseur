@@ -918,7 +918,7 @@ private fun RecapChips(data: StatsData, zone: ZoneId) {
     open?.let { p -> RecapStory(data, zone, p) { open = null } }
 }
 
-private class Slide(val kicker: String, val big: String, val text: String, val books: List<Book> = emptyList())
+private class Slide(val kicker: String, val big: String, val text: String, val books: List<Book> = emptyList(), val quote: String? = null)
 
 @Composable
 private fun RecapStory(data: StatsData, zone: ZoneId, period: Any, onClose: () -> Unit) {
@@ -947,6 +947,8 @@ private fun RecapStory(data: StatsData, zone: ZoneId, period: Any, onClose: () -
     val peak = hours.indices.maxByOrNull { hours[it] } ?: 0
     val topAuthor = (perBook.mapNotNull { e -> data.byKey[e.key]?.author?.let { it to e.value } } + fin.mapNotNull { b -> b.author?.let { it to 30.0 } })
         .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.maxByOrNull { it.value }?.key
+    val marks by remember { (context.applicationContext as com.chmouel.liseur.LiseurApplication).container.database.annotationDao().observeAllMarks() }.collectAsState(initial = emptyList())
+    val books = data.books
     val fav = fin.filter { data.rating[keyOfBook(it)] != null }.maxByOrNull { data.rating[keyOfBook(it)]!! } ?: perBook.firstOrNull()?.let { data.byKey[it.key] }
     val slides = buildList {
         add(Slide("Resumen de lectura", "$what en libros", "Desliza para ver más"))
@@ -958,6 +960,19 @@ private fun RecapStory(data: StatsData, zone: ZoneId, period: Any, onClose: () -
             if (minutes >= 5) add(Slide("Tu hora", when { peak in 5..11 -> "Alondra"; peak in 12..19 -> "Lector de tarde"; else -> "Búho" }, "Sueles leer entre las $peak y las ${(peak + 1) % 24} h"))
             topAuthor?.let { add(Slide("Tu autor", it, "Quien más te ha acompañado")) }
             fav?.let { add(Slide("Tu favorito", it.title, it.author.orEmpty(), listOf(it))) }
+            // Liburuville: the longest run of days, the line most worth keeping, the new words and places.
+            val run = days.sorted().fold(0 to 0) { (best, cur), d -> val c = if (days.contains(d.minusDays(1))) cur + 1 else 1; maxOf(best, c) to c }.first
+            if (run >= 2) add(Slide("Tu mejor racha", "$run días", "seguidos leyendo, sin fallar uno"))
+            marks.filter { it.createdAt in from until to && (it.text?.length ?: 0) in 40..260 }
+                .maxByOrNull { (it.text?.length ?: 0) + (if (!it.note.isNullOrBlank()) 80 else 0) }
+                ?.let { m ->
+                    val b = books.firstOrNull { it.url == m.bookId }
+                    add(Slide("Tu frase", "«${m.text!!.trim()}»", listOfNotNull(b?.title, b?.author).joinToString(" · "), listOfNotNull(b), quote = m.text.trim()))
+                }
+            val words = com.chmouel.liseur.data.gdrive.LiburuShared.vocab(context).filter { it.optLong("created") in from until to }
+            if (words.isNotEmpty()) add(Slide("Palabras nuevas", "${words.size}", words.take(6).joinToString(", ") { it.optString("word") }))
+            val places = books.flatMap { com.chmouel.liseur.ui.library.LiburuSocial.placesOf(context, it.url) }.map { it.name }.distinct()
+            if (places.isNotEmpty()) add(Slide("Lugares de tus libros", "${places.size}", places.take(5).joinToString(" · ")))
         }
     }
     var index by remember { mutableIntStateOf(0) }
@@ -972,14 +987,14 @@ private fun RecapStory(data: StatsData, zone: ZoneId, period: Any, onClose: () -
             }
             Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(s.kicker.uppercase(ES), color = Color.White.copy(alpha = 0.8f), letterSpacing = 2.sp, style = MaterialTheme.typography.labelLarge)
-                Text(s.big, color = Color.White, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Text(s.big, color = Color.White, style = if (s.quote != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displayMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 Text(s.text, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 if (s.books.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     s.books.take(4).forEach { BookCover(it, Modifier.width(70.dp).aspectRatio(2f / 3f)) }
                 }
             }
             Row(Modifier.align(Alignment.BottomCenter).padding(24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { shareSlide(context, label, s) }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1B1A17))) { Text("Compartir") }
+                Button(onClick = { shareRecap(label, s) }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1B1A17))) { Text("Compartir") }
                 Button(onClick = onClose, colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f), contentColor = Color.White)) { Text("Cerrar") }
             }
         }
@@ -987,6 +1002,29 @@ private fun RecapStory(data: StatsData, zone: ZoneId, period: Any, onClose: () -
 }
 
 private fun keyOfBook(b: Book) = keyOf(b.url)
+
+/** Liburuville: a slide through the story sheet (colours, sticker, Instagram), a quote through its editor. */
+private fun shareRecap(label: String, s: Slide) {
+    val covers = s.books.mapNotNull { it.coverPath }.take(4)
+    val content = if (s.quote != null) {
+        val b = s.books.firstOrNull()
+        com.chmouel.liseur.ui.share.StoryContent(
+            kicker = "mi frase de $label", title = b?.title.orEmpty(), sub = b?.author, quote = s.quote,
+            text = "«${s.quote}»", coverPaths = covers, bookUrl = b?.url,
+        )
+    } else {
+        val short = s.big.length <= 9
+        com.chmouel.liseur.ui.share.StoryContent(
+            kicker = "${s.kicker.lowercase()} · $label",
+            big = if (short) s.big else null,
+            title = if (short) s.text.ifBlank { s.kicker } else s.big,
+            sub = if (short) null else s.text.takeIf { it.isNotBlank() },
+            coverPaths = covers,
+            text = "${s.kicker}: ${s.big} — Liburuville",
+        )
+    }
+    com.chmouel.liseur.ui.share.StoryShare.open(content)
+}
 
 /** The slide as a 1080×1920 image in the reader's accent, for stories. */
 private fun shareSlide(context: Context, label: String, s: Slide) {

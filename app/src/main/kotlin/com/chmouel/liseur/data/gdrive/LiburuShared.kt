@@ -17,6 +17,16 @@ object LiburuShared {
 
     /** The book open in the reader, so a saved word remembers where it was met. */
     @Volatile var currentBookTitle: String? = null
+    /** Liburuville: the sentence around the word last looked up, saved with it as «context». */
+    @Volatile var currentContext: String? = null
+
+    /** The sentence holding [word], from the text just before and after it. Pure. */
+    fun sentenceAround(before: String, word: String, after: String): String {
+        val b = before.takeLast(220).let { s -> s.substring((s.lastIndexOfAny(charArrayOf('.', '!', '?', '…', '\n')) + 1).coerceAtLeast(0)) }
+        val a = after.take(220).let { s -> val i = s.indexOfAny(charArrayOf('.', '!', '?', '…', '\n')); if (i >= 0) s.substring(0, i + 1) else s }
+        return (b + word + a).replace(Regex("\\s+"), " ").trim().take(280)
+    }
+
     /** Liburuville: the open book's url, for the places added to its map. */
     @Volatile var currentBookUrl: String? = null
 
@@ -43,6 +53,7 @@ object LiburuShared {
         def?.takeIf { it.isNotBlank() }?.let { e.put("def", it) }
         book?.let { e.put("book", it) }
         tr?.takeIf { it.isNotBlank() }?.let { e.put("tr", it) }
+        currentContext?.takeIf { it.contains(word, ignoreCase = true) && !e.has("context") }?.let { e.put("context", it) }
         write(context, VOCAB, all.put(id, e))
         version.value++
     }
@@ -52,9 +63,26 @@ object LiburuShared {
         val all = read(context, VOCAB)
         val now = System.currentTimeMillis()
         all.optJSONObject(id)?.let {
-            it.put("reviews", it.optInt("reviews") + if (ok) 1 else 0).put("lastReview", now).put("t", now)
+            // «Otra vez» starts the word over; «La sabía» moves it a step further apart.
+            it.put("reviews", if (ok) it.optInt("reviews") + 1 else 0).put("lastReview", now).put("t", now)
             write(context, VOCAB, all); version.value++
         }
+        val day = java.time.LocalDate.now().toString()
+        val p = context.getSharedPreferences("liburu-vocab-daily", Context.MODE_PRIVATE)
+        p.edit().putInt(day, p.getInt(day, 0) + 1).apply()
+    }
+
+    /** Cards reviewed today, for the missions. */
+    fun reviewedToday(context: Context): Int =
+        context.getSharedPreferences("liburu-vocab-daily", Context.MODE_PRIVATE).getInt(java.time.LocalDate.now().toString(), 0)
+
+    /** Spaced repetition: a word comes back after 1, 3, 7, 14 and then 30 days of knowing it. */
+    private val STEPS = longArrayOf(0, 1, 3, 7, 14, 30)
+    fun isDue(w: JSONObject, now: Long = System.currentTimeMillis()): Boolean {
+        val last = w.optLong("lastReview", 0L)
+        if (last == 0L) return true
+        val days = STEPS[w.optInt("reviews").coerceIn(0, STEPS.size - 1)]
+        return now - last >= days * 86_400_000L - 3_600_000L
     }
 
     fun deleteWord(context: Context, id: String) {

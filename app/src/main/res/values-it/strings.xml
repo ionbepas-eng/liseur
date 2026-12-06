@@ -481,6 +481,7 @@
     <string name="annotation_tint_blue">Evidenzia in blu</string>
     <string name="annotation_tint_pink">Evidenzia in rosa</string>
     <string name="annotation_tint_purple">Evidenzia in viola</string>
+    <string name="annotation_tint_red">Evidenzia in rosso</string>
     <string name="annotation_tint_orange">Evidenzia in arancione</string>
     <string name="annotation_highlight">Evidenzia</string>
     <string name="colour_yellow">Giallo</string>
@@ -488,6 +489,7 @@
     <string name="colour_blue">Blu</string>
     <string name="colour_pink">Rosa</string>
     <string name="colour_purple">Viola</string>
+    <string name="colour_red">Rosso</string>
     <string name="colour_orange">Arancione</string>
     <string name="annotation_note">Nota</string>
     <string name="annotation_note_title">Nota</string>

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.Search
@@ -80,6 +81,8 @@ class SelectionActions(
     val onWebSearch: (() -> Unit)? = null,
     val onWebsite: ((SelectionActionEntry) -> Unit)? = null,
     val onDelete: (() -> Unit)? = null,
+    /** Liburuville: asks Microsoft Copilot about the passage. */
+    val onCopilot: (() -> Unit)? = null,
     /** Translates the passage, when a service can. */
     val onTranslate: (() -> Unit)? = null,
     /** The translate button's label, as the chosen service's terms word it. */
@@ -186,7 +189,7 @@ fun SheetSelectionActionBar(
         BoxWithConstraints(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
-            val paletteMaxWidth = maxWidth / 2
+            val paletteMaxWidth = maxWidth * 0.55f
             val cueColor = MaterialTheme.colorScheme.onSurfaceVariant
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val chips = if (actions.annotate) palette.chipsFor(activeTint) else emptyList()
@@ -251,7 +254,7 @@ internal fun SelectionActionRow(
     val eInk = LocalEInk.current
     val cueColor = MaterialTheme.colorScheme.onSurfaceVariant
     BoxWithConstraints(modifier) {
-        val paletteMaxWidth = maxWidth / 2
+        val paletteMaxWidth = maxWidth * 0.55f
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -318,8 +321,19 @@ private fun ActionButtons(
     if (actions.annotate && palette.isEmpty) {
         PopupAction(label = stringResource(R.string.annotation_highlight), buttonSize = buttonSize, onClick = { actions.onHighlight(palette.default) })
     }
+    // Liburuville: on a passage already marked, «Quitar» comes first, where it is seen.
+    actions.onDelete?.let { del ->
+        Row(
+            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = del).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(SelectionActionIcon.DELETE.vector, contentDescription = null)
+            Text("Quitar", modifier = Modifier.padding(start = 6.dp), style = selectionLabelStyle(buttonSize), maxLines = 1)
+        }
+    }
     actions.layout.entries.forEach { entry ->
         val action = entry.action
+        if (action == SelectionAction.DELETE && actions.onDelete != null) return@forEach
         val callback = when (action) {
             SelectionAction.NOTE -> actions.onNote
             SelectionAction.LOOK_UP -> actions.onLookUp.takeIf { lookUp }
@@ -355,6 +369,25 @@ private fun ActionButtons(
                 }
             }
         }
+        if (action == SelectionAction.TRANSLATE) actions.onCopilot?.let { CopilotButton(it) }
+    }
+}
+
+/** Liburuville: Copilot's own icon, as its site serves it, beside Traducir. */
+@Composable
+private fun CopilotButton(onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Preguntar a Copilot" },
+        contentAlignment = Alignment.Center,
+    ) {
+        coil3.compose.SubcomposeAsyncImage(
+            model = "https://www.google.com/s2/favicons?domain=copilot.microsoft.com&sz=64",
+            contentDescription = null,
+            modifier = Modifier.size(22.dp),
+            error = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+            loading = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+        )
     }
 }
 

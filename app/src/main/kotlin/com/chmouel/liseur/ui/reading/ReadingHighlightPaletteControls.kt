@@ -189,5 +189,6 @@ private fun HighlightTint.name(): String = stringResource(
         HighlightTint.PINK -> R.string.colour_pink
         HighlightTint.PURPLE -> R.string.colour_purple
         HighlightTint.ORANGE -> R.string.colour_orange
+        HighlightTint.RED -> R.string.colour_red
     },
 )

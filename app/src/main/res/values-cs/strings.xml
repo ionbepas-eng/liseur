@@ -541,6 +541,7 @@
     <string name="annotation_tint_blue">Zvýraznit modře</string>
     <string name="annotation_tint_pink">Zvýraznit růžově</string>
     <string name="annotation_tint_purple">Zvýraznit fialově</string>
+    <string name="annotation_tint_red">Zvýraznit červeně</string>
     <string name="annotation_tint_orange">Zvýraznit oranžově</string>
     <string name="annotation_highlight">Zvýraznit</string>
     <string name="colour_yellow">Žlutá</string>
@@ -548,6 +549,7 @@
     <string name="colour_blue">Modrá</string>
     <string name="colour_pink">Růžová</string>
     <string name="colour_purple">Fialová</string>
+    <string name="colour_red">Červená</string>
     <string name="colour_orange">Oranžová</string>
     <string name="annotation_note">Poznámka</string>
     <string name="annotation_note_title">Poznámka</string>

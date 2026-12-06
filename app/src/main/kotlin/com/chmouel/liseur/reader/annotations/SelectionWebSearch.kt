@@ -131,3 +131,19 @@ private val WIKIPEDIA_EDITIONS = """
     tl tly tn to tok tpi tr trv ts tt tum tw ty tyv udm ug uk ur uz ve vec vep vi vls vo wa war wo wuu xal
     xh xmf yi yo za zea zgh zh zh-classical zh-min-nan zh-yue zu
 """.trim().split(Regex("\\s+")).toSet()
+
+
+/**
+ * Liburuville: asks Microsoft Copilot about a passage, with the book it comes from.
+ * The Copilot app opens it when installed and takes the link; else the browser does.
+ */
+fun askCopilot(context: android.content.Context, passage: String, title: String?, author: String?) {
+    val book = listOfNotNull(title?.let { "«$it»" }, author).joinToString(" de ")
+    val prompt = "«${passage.trim().take(1200)}»" + (if (book.isNotBlank()) " (en $book)" else "") + ". Explícame este pasaje y dame contexto."
+    val url = "https://copilot.microsoft.com/?q=" + java.net.URLEncoder.encode(prompt, "UTF-8")
+    val view = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    val app = view.clone() as android.content.Intent
+    app.setPackage("com.microsoft.copilot")
+    val ok = runCatching { context.startActivity(app) }.isSuccess || runCatching { context.startActivity(view) }.isSuccess
+    if (!ok) android.widget.Toast.makeText(context, "No se pudo abrir Copilot", android.widget.Toast.LENGTH_SHORT).show()
+}

@@ -5276,6 +5276,14 @@ internal fun ReaderScreen(
                     dismissSelection()
                 }
             },
+            onCopilot = {
+                act { live ->
+                    com.chmouel.liseur.reader.annotations.askCopilot(
+                        context, live.text, publication.metadata.title, publication.metadata.authors.firstOrNull()?.name,
+                    )
+                    dismissSelection()
+                }
+            },
             onTranslate = if (translate.isAvailable && translateReady && !pageTranslated) {
                 {
                     act { live ->

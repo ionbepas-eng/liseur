@@ -485,6 +485,7 @@
     <string name="annotation_tint_blue">Blau markieren</string>
     <string name="annotation_tint_pink">Rosa markieren</string>
     <string name="annotation_tint_purple">Lila markieren</string>
+    <string name="annotation_tint_red">Rot markieren</string>
     <string name="annotation_tint_orange">Orange markieren</string>
     <string name="annotation_highlight">Markieren</string>
     <string name="colour_yellow">Gelb</string>
@@ -492,6 +493,7 @@
     <string name="colour_blue">Blau</string>
     <string name="colour_pink">Rosa</string>
     <string name="colour_purple">Lila</string>
+    <string name="colour_red">Rot</string>
     <string name="colour_orange">Orange</string>
     <string name="annotation_note">Notiz</string>
     <string name="annotation_note_title">Notiz</string>

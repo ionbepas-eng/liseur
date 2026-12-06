@@ -502,6 +502,7 @@
     <string name="annotation_tint_blue">Highlight in blue</string>
     <string name="annotation_tint_pink">Highlight in pink</string>
     <string name="annotation_tint_purple">Highlight in purple</string>
+    <string name="annotation_tint_red">Highlight in red</string>
     <string name="annotation_tint_orange">Highlight in orange</string>
     <string name="annotation_highlight">Highlight</string>
     <string name="colour_yellow">Yellow</string>
@@ -509,6 +510,7 @@
     <string name="colour_blue">Blue</string>
     <string name="colour_pink">Pink</string>
     <string name="colour_purple">Purple</string>
+    <string name="colour_red">Red</string>
     <string name="colour_orange">Orange</string>
     <string name="annotation_note">Note</string>
     <string name="annotation_note_title">Note</string>

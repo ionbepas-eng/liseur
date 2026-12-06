@@ -28,6 +28,8 @@ enum class HighlightTint(val color: Color, @param:StringRes val label: Int) {
     PINK(Color(0xFFF06292), R.string.annotation_tint_pink),
     PURPLE(Color(0xFFB39DDB), R.string.annotation_tint_purple),
     ORANGE(Color(0xFFFFB74D), R.string.annotation_tint_orange),
+    /** Liburuville: red, for what must not be missed. */
+    RED(Color(0xFFE57373), R.string.annotation_tint_red),
     ;
 
     companion object {

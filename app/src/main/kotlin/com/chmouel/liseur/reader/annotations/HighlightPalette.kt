@@ -77,7 +77,8 @@ data class HighlightPalette(
          * by colour ticks the others once.
          */
         // Liburuville: the web's four, ready from the start.
-        val DEFAULT_OFFERED: Set<HighlightTint> = setOf(HighlightTint.YELLOW, HighlightTint.PINK, HighlightTint.GREEN, HighlightTint.BLUE)
+        val DEFAULT_OFFERED: Set<HighlightTint> = setOf(HighlightTint.YELLOW, HighlightTint.PINK, HighlightTint.GREEN, HighlightTint.BLUE, HighlightTint.RED)
+        private val OLD_DEFAULT = setOf("YELLOW", "PINK", "GREEN", "BLUE")
 
         /**
          * A palette read back from storage, made safe to use.
@@ -93,6 +94,8 @@ data class HighlightPalette(
         fun of(offeredNames: Set<String>?, defaultName: String?): HighlightPalette =
             HighlightPalette(
                 offered = offeredNames
+                    // Liburuville: a palette left as the old four gains the red.
+                    ?.let { if (it == OLD_DEFAULT) it + "RED" else it }
                     ?.mapNotNull { name -> HighlightTint.entries.firstOrNull { it.name == name } }
                     ?.toSet()
                     ?: DEFAULT_OFFERED,

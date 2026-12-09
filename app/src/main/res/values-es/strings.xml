@@ -481,7 +481,7 @@
     <string name="annotation_tint_blue">Resaltar en azul</string>
     <string name="annotation_tint_pink">Resaltar en rosa</string>
     <string name="annotation_tint_purple">Resaltar en morado</string>
-    <string name="annotation_tint_red">Resaltar en rojo</string>
+    <string name="annotation_tint_red">Subrayar en rojo</string>
     <string name="annotation_tint_orange">Resaltar en naranja</string>
     <string name="annotation_highlight">Resaltar</string>
     <string name="colour_yellow">Amarillo</string>
@@ -489,7 +489,7 @@
     <string name="colour_blue">Azul</string>
     <string name="colour_pink">Rosa</string>
     <string name="colour_purple">Morado</string>
-    <string name="colour_red">Rojo</string>
+    <string name="colour_red">Subrayado rojo</string>
     <string name="colour_orange">Naranja</string>
     <string name="annotation_note">Nota</string>
     <string name="annotation_note_title">Nota</string>

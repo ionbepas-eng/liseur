@@ -28,12 +28,15 @@ enum class HighlightTint(val color: Color, @param:StringRes val label: Int) {
     PINK(Color(0xFFF06292), R.string.annotation_tint_pink),
     PURPLE(Color(0xFFB39DDB), R.string.annotation_tint_purple),
     ORANGE(Color(0xFFFFB74D), R.string.annotation_tint_orange),
-    /** Liburuville: red, for what must not be missed. */
-    RED(Color(0xFFE57373), R.string.annotation_tint_red),
+    /** Liburuville: not a highlight but a red line under the words, as with a pen. */
+    RED(Color(0xFFD32F2F), R.string.annotation_tint_red),
     ;
 
     companion object {
         val DEFAULT = YELLOW
+
+        /** The tints drawn as a line under the words rather than a wash behind them. */
+        val UNDERLINED = setOf(RED)
 
         fun fromName(name: String?): HighlightTint =
             entries.firstOrNull { it.name == name } ?: DEFAULT
@@ -63,10 +66,13 @@ fun List<BookAnnotation>.toDecorations(): List<Decoration> =
         Decoration(
             id = annotation.id,
             locator = locator,
-            style = Decoration.Style.Highlight(
-                tint = HighlightTint.fromName(annotation.tint).color.toArgb(),
-                isActive = false,
-            ),
+            style = HighlightTint.fromName(annotation.tint).let { tint ->
+                if (tint in HighlightTint.UNDERLINED) {
+                    Decoration.Style.Underline(tint = tint.color.toArgb(), isActive = false)
+                } else {
+                    Decoration.Style.Highlight(tint = tint.color.toArgb(), isActive = false)
+                }
+            },
         )
     }
 

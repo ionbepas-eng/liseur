@@ -5479,7 +5479,7 @@ internal fun ReaderScreen(
                 null
             }
             SelectionPopup(
-                offset = active.popupOffset(density),
+                offset = active.popupOffset(density, androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toFloat()),
                 activeTint = active.existing?.tint?.let(HighlightTint::fromName),
                 palette = highlightPalette,
                 actions = remember(active, dictionary, translateReady, translateLabel, pageTranslated, translationRun, companion, selectionActionLayout, processAvailable, webSearchAvailable) {
@@ -6022,8 +6022,17 @@ internal data class ActiveSelection(
      * Where to put the action bar: above the selection when it fits, below
      * it otherwise, so the words being acted on are never covered.
      */
-    fun popupOffset(density: Float): IntOffset {
+    fun popupOffset(density: Float, screenHeight: Float = 0f): IntOffset {
         val r = rect ?: return IntOffset(0, 0)
+        // Liburuville: the selection grows while its handles are dragged, but this rectangle is
+        // the one first selected, so a bar set just under it ends up over the words and the
+        // handles. In the half of the page the selection is not in, it is never in the way.
+        if (screenHeight > 0f) {
+            val bar = POPUP_HEIGHT_DP * density
+            val margin = 72f * density
+            val y = if (r.centerY() < screenHeight / 2) screenHeight - bar - margin else margin
+            return IntOffset(0, y.toInt())
+        }
         val above = r.top - POPUP_HEIGHT_DP * density - POPUP_GAP_PX
         val y = if (above > 0) above else r.bottom + POPUP_GAP_PX
         return IntOffset(0, y.toInt())

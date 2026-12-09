@@ -365,7 +365,11 @@ private fun MarkCard(mark: BookAnnotation, onClick: () -> Unit, onShare: () -> U
                     Text(
                         androidx.compose.ui.text.buildAnnotatedString {
                             append("«")
-                            withStyle(androidx.compose.ui.text.SpanStyle(background = color.copy(alpha = 0.35f))) { append(it.trim()) }
+                            // A red mark is a pen line under the words, as in the book.
+                            withStyle(
+                                if (mark.tint.equals("red", true)) androidx.compose.ui.text.SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, color = color)
+                                else androidx.compose.ui.text.SpanStyle(background = color.copy(alpha = 0.35f)),
+                            ) { append(it.trim()) }
                             append("»")
                         },
                         style = MaterialTheme.typography.headlineSmall.copy(fontSize = 19.sp, lineHeight = 28.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
@@ -401,7 +405,8 @@ private fun tintColor(tint: String?): Color = when (tint?.lowercase()) {
     "yellow" -> Color(0xFFE8B83A)
     "green" -> Color(0xFF7FB069)
     "blue" -> Color(0xFF5B8DEF)
-    "pink", "red" -> Color(0xFFB23A6E)
+    "pink" -> Color(0xFFB23A6E)
+    "red" -> Color(0xFFD32F2F)
     "purple" -> Color(0xFF8E6BBF)
     else -> MaterialTheme.colorScheme.primary
 }

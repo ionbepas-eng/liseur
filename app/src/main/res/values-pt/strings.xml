@@ -506,7 +506,7 @@
     <string name="annotation_tint_blue">Destacar em azul</string>
     <string name="annotation_tint_pink">Destacar em rosa</string>
     <string name="annotation_tint_purple">Destacar em roxo</string>
-    <string name="annotation_tint_red">Destacar em vermelho</string>
+    <string name="annotation_tint_red">Sublinhar em vermelho</string>
     <string name="annotation_tint_orange">Destacar em laranja</string>
     <string name="annotation_highlight">Destacar</string>
     <string name="colour_yellow">Amarelo</string>
@@ -514,7 +514,7 @@
     <string name="colour_blue">Azul</string>
     <string name="colour_pink">Rosa</string>
     <string name="colour_purple">Roxo</string>
-    <string name="colour_red">Vermelho</string>
+    <string name="colour_red">Sublinhado vermelho</string>
     <string name="colour_orange">Laranja</string>
     <string name="annotation_note">Nota</string>
     <string name="annotation_note_title">Nota</string>

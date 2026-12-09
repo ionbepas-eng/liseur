@@ -481,7 +481,7 @@
     <string name="annotation_tint_blue">Surligner en bleu</string>
     <string name="annotation_tint_pink">Surligner en rose</string>
     <string name="annotation_tint_purple">Surligner en violet</string>
-    <string name="annotation_tint_red">Surligner en rouge</string>
+    <string name="annotation_tint_red">Souligner en rouge</string>
     <string name="annotation_tint_orange">Surligner en orange</string>
     <string name="annotation_highlight">Surlignage</string>
     <string name="colour_yellow">Jaune</string>
@@ -489,7 +489,7 @@
     <string name="colour_blue">Bleu</string>
     <string name="colour_pink">Rose</string>
     <string name="colour_purple">Violet</string>
-    <string name="colour_red">Rouge</string>
+    <string name="colour_red">Soulignement rouge</string>
     <string name="colour_orange">Orange</string>
     <string name="annotation_note">Note</string>
     <string name="annotation_note_title">Note</string>

@@ -529,7 +529,7 @@
     <string name="annotation_tint_blue">Выделить синим</string>
     <string name="annotation_tint_pink">Выделить розовым</string>
     <string name="annotation_tint_purple">Выделить фиолетовым</string>
-    <string name="annotation_tint_red">Выделить красным</string>
+    <string name="annotation_tint_red">Подчеркнуть красным</string>
     <string name="annotation_tint_orange">Выделить оранжевым</string>
     <string name="annotation_highlight">Выделение</string>
     <string name="colour_yellow">Жёлтый</string>
@@ -537,7 +537,7 @@
     <string name="colour_blue">Синий</string>
     <string name="colour_pink">Розовый</string>
     <string name="colour_purple">Фиолетовый</string>
-    <string name="colour_red">Красный</string>
+    <string name="colour_red">Красное подчёркивание</string>
     <string name="colour_orange">Оранжевый</string>
     <string name="annotation_note">Заметка</string>
     <string name="annotation_note_title">Заметка</string>

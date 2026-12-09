@@ -564,7 +564,7 @@
     <string name="annotation_tint_blue">用蓝色标注</string>
     <string name="annotation_tint_pink">用粉色标注</string>
     <string name="annotation_tint_purple">用紫色标注</string>
-    <string name="annotation_tint_red">用红色标注</string>
+    <string name="annotation_tint_red">用红色划线</string>
     <string name="annotation_tint_orange">用橙色标注</string>
     <string name="annotation_highlight">标注</string>
     <string name="colour_yellow">黄色</string>
@@ -572,7 +572,7 @@
     <string name="colour_blue">蓝色</string>
     <string name="colour_pink">粉色</string>
     <string name="colour_purple">紫色</string>
-    <string name="colour_red">红色</string>
+    <string name="colour_red">红色下划线</string>
     <string name="colour_orange">橙色</string>
     <string name="annotation_note">批注</string>
     <string name="annotation_note_title">批注</string>

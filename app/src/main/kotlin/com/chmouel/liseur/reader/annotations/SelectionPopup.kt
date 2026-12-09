@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -407,7 +408,24 @@ internal fun TintChip(
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier
+        if (tint in HighlightTint.UNDERLINED) {
+            // A pen stroke, not a dot: an underlined «S» in the tint.
+            Box(
+                Modifier.size(30.dp).clip(CircleShape)
+                    .border(if (selected) 2.dp else 1.dp, if (selected) ringColor else ringColor.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "S",
+                    color = ringColor,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.drawBehind {
+                        val y = size.height - 1.dp.toPx()
+                        drawLine(tint.color, androidx.compose.ui.geometry.Offset(-2.dp.toPx(), y), androidx.compose.ui.geometry.Offset(size.width + 2.dp.toPx(), y), 2.5.dp.toPx())
+                    },
+                )
+            }
+        } else Box(Modifier
             .size(30.dp)
             .clip(CircleShape)
             .background(tint.color)
